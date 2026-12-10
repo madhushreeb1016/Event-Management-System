@@ -189,14 +189,16 @@ security definer
 set search_path = ''
 as $$
 begin
-  if new.status = 'confirmed' and (tg_op = 'INSERT' or old.status is distinct from 'confirmed') then
-    insert into public.tickets (registration_id, qr_code)
-    values (new.id, encode(extensions.gen_random_bytes(24), 'hex'))
-    on conflict (registration_id) do nothing;
+  if new.status = 'confirmed' then
+    if tg_op = 'INSERT' or old.status is distinct from 'confirmed' then
+      insert into public.tickets (registration_id, qr_code)
+      values (new.id, encode(extensions.gen_random_bytes(24), 'hex'))
+      on conflict (registration_id) do nothing;
+    end if;
   end if;
   return new;
 end;
-$$;
+$;
 
 drop trigger if exists issue_ticket_after_registration_change on public.registrations;
 create trigger issue_ticket_after_registration_change
@@ -213,7 +215,15 @@ as $$
 declare
   event_title text;
 begin
-  if tg_op = 'INSERT' or new.status is distinct from old.status then
+  if tg_op = 'INSERT' then
+    select e.title into event_title from public.events e where e.id = new.event_id;
+    insert into public.notifications (user_id, title, body)
+    values (
+      new.user_id,
+      'Registration ' || new.status::text,
+      'Your registration for "' || coalesce(event_title, 'an event') || '" is ' || new.status::text || '.'
+    );
+  elsif new.status is distinct from old.status then
     select e.title into event_title from public.events e where e.id = new.event_id;
     insert into public.notifications (user_id, title, body)
     values (
@@ -224,7 +234,7 @@ begin
   end if;
   return new;
 end;
-$$;
+$;
 
 drop trigger if exists registration_status_notification on public.registrations;
 create trigger registration_status_notification
