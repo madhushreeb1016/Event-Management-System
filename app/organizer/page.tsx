@@ -24,7 +24,7 @@ export default function OrganizerHome() {
     setLoading(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setEvents([]); setLoading(false); return; }
-    const { data, error } = await supabase.from("events").select("*, registrations(count)").eq("organizer_id", user.id).order("created_at", { ascending: false });
+    const { data, error } = await (supabase as any).from("events").select("*, registrations(count)").eq("organizer_id", user.id).order("created_at", { ascending: false });
     if (error) setNotice(error.message);
     setEvents((data || []) as EventRow[]);
     setLoading(false);
