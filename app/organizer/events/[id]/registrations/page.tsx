@@ -22,7 +22,7 @@ export default function RegistrationsPage() {
     setLoading(true);
     const { data: event } = await supabase.from("events").select("title").eq("id",id).maybeSingle();
     if (event?.title) setTitle(event.title);
-    const { data,error } = await supabase.from("registrations").select("*, profiles(full_name,email)").eq("event_id",id).order("created_at",{ascending:false});
+    const { data,error } = await (supabase as any).from("registrations").select("*, profiles(full_name,email)").eq("event_id",id).order("created_at",{ascending:false});
     setRows((data || []) as Row[]); setError(error?.message || ""); setLoading(false);
   }
   useEffect(()=>{load();},[id]);
