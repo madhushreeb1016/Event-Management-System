@@ -251,6 +251,7 @@ begin
     for update;
 
     if next_registration_id is not null then
+      perform set_config('gatherly.registration_rpc', 'on', true);
       update public.registrations
       set status = 'confirmed'
       where id = next_registration_id;
