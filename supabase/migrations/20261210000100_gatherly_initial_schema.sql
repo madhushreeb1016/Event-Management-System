@@ -489,14 +489,8 @@ using (
     where e.id = registrations.event_id and e.organizer_id = (select auth.uid())
   )
 );
-create policy "registrations_insert_self_pending" on public.registrations
-for insert to authenticated
-with check (
-  user_id = (select auth.uid())
-  and status = 'pending'
-  and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'attendee')
-);
--- Status transitions are guarded by a trigger and exposed through RPCs only.
+-- Registration creation and status transitions are available only through the
+-- transaction-safe SECURITY DEFINER RPCs below; this prevents capacity bypass.
 
 create policy "tickets_read_own" on public.tickets
 for select to authenticated
@@ -626,7 +620,7 @@ grant usage on schema public to anon, authenticated;
 grant select on public.events to anon, authenticated;
 grant select, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.events to authenticated;
-grant select, insert on public.registrations to authenticated;
+grant select on public.registrations to authenticated;
 grant select on public.tickets to authenticated;
 grant select, insert on public.check_ins to authenticated;
 grant select, insert on public.announcements to authenticated;
