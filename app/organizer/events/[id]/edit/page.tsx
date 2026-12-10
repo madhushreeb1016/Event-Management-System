@@ -11,6 +11,7 @@ export default function EditEventPage() {
   const router = useRouter();
   const [event,setEvent] = useState<Event|null>(null);
   const [loading,setLoading] = useState(true);
+  const [banner,setBanner] = useState<File|null>(null);
   const [saving,setSaving] = useState(false);
   const [error,setError] = useState("");
   useEffect(()=>{(async()=>{const {data,error}=await createClient().from("events").select("*").eq("id",id).maybeSingle();if(error)setError(error.message);setEvent(data as Event|null);setLoading(false);})();},[id]);
@@ -19,7 +20,10 @@ export default function EditEventPage() {
     if(new Date(event.end_at)<=new Date(event.start_at))return setError("End date and time must be after the start date and time.");
     if(!event.venue?.trim()&&!event.online_link?.trim())return setError("Add a venue or online meeting link.");
     setSaving(true);
-    const {error}=await createClient().from("events").update({
+    const supabase=createClient();
+    let bannerUrl=event.banner_url;
+    if(banner){const {data:{user}}=await supabase.auth.getUser();if(!user){setError("Please sign in again.");setSaving(false);return;}const safeName=banner.name.replace(/[^a-zA-Z0-9._-]/g,"-");const objectPath=user.id+"/"+crypto.randomUUID()+"-"+safeName;const {error:uploadError}=await supabase.storage.from("event-banners").upload(objectPath,banner,{upsert:false});if(uploadError){setError(uploadError.message);setSaving(false);return;}bannerUrl=supabase.storage.from("event-banners").getPublicUrl(objectPath).data.publicUrl;}
+    const {error}=await supabase.from("events").update({banner_url:bannerUrl,
       title:event.title,description:event.description,category:event.category,start_at:event.start_at,end_at:event.end_at,
       venue:event.venue,online_link:event.online_link,capacity:event.capacity,ticket_type:event.ticket_type,
       price:event.ticket_type==="paid"?event.price:0,registration_deadline:event.registration_deadline
@@ -36,7 +40,7 @@ export default function EditEventPage() {
       <div className="form-section"><h2>Event details</h2>
         <label className="field full">Event title <span>*</span><input required maxLength={120} value={event.title} onChange={e=>change("title",e.target.value)}/></label>
         <label className="field full">Description<textarea rows={4} value={event.description||""} onChange={e=>change("description",e.target.value)}/></label>
-        <label className="field">Category<input value={event.category||""} onChange={e=>change("category",e.target.value)}/></label>
+        <div className="form-two"><label className="field">Category<input value={event.category||""} onChange={e=>change("category",e.target.value)}/></label><label className="field">Replace banner<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setBanner(e.target.files?.[0]||null)}/><small>PNG, JPG or WebP · Max 5 MB</small></label></div>
       </div>
       <div className="form-section"><h2>Date & location</h2><div className="form-two">
         <label className="field">Start date & time<input type="datetime-local" required value={local(event.start_at)} onChange={e=>change("start_at",new Date(e.target.value).toISOString())}/></label>
