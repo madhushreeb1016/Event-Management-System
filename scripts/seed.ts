@@ -94,11 +94,17 @@ async function main() {
     .in("registration_id", confirmed.map(row => row.id));
   if (ticketError) throw ticketError;
 
-  const checkInRows = (tickets ?? []).slice(0, 4).map(ticket => ({
-    ticket_id: ticket.id,
-    checked_in_by: organizers[0],
-    method: "manual" as const,
-  }));
+  const registrationById = new Map((registrations ?? []).map(row => [row.id, row]));
+  const checkInRows = (tickets ?? []).slice(0, 4).map(ticket => {
+    const registration = registrationById.get(ticket.registration_id);
+    const eventIndex = events.findIndex(event => event.id === registration?.event_id);
+    const assignedOrganizer = eventIndex >= 0 ? eventSpecs[eventIndex].organizer : 0;
+    return {
+      ticket_id: ticket.id,
+      checked_in_by: organizers[assignedOrganizer],
+      method: "manual" as const,
+    };
+  });
   if (checkInRows.length) {
     const { error } = await supabase.from("check_ins").insert(checkInRows);
     if (error) throw error;
